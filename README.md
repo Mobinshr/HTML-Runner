@@ -1,6 +1,6 @@
 # HTML Runner
 
-**Current release:** 1.2.6 (versionCode 14).
+**Current release:** 1.2.7 (versionCode 15).
 
 <p align="center">
   <img src="docs/images/html-runner-banner.jpg" alt="HTML Runner promotional banner" width="100%">
@@ -56,7 +56,7 @@
 
 ## ⚛️ React and Vite projects
 
-HTML Runner uses Android WebView; it does not bundle Node.js, npm, or a development server. To run a React/Vite project, build it first on a computer or build environment (`npm install` then `npm run build`) and open the generated `dist/` folder in HTML Runner. The selected folder must contain the generated `index.html` and its assets. In Vite projects, use a relative base such as `base: './'` when the deployment folder may be hosted under a local origin. Opening the source `src/` folder or raw `.jsx`/`.tsx` files is not supported as a build step.
+HTML Runner uses Android WebView; it does not bundle Node.js, npm, or a development server. To run a React/Vite project, build it first on a computer or build environment (`npm install` then `npm run build`). You can select either the project root or its generated `dist/` folder: when the root contains a source `index.html`, HTML Runner automatically checks for a built `dist/index.html` or `build/index.html` and serves that output folder. If no built output is found, it falls back to the selected root. In Vite projects, use a relative base such as `base: './'` when the deployment folder may be hosted under a local origin. Opening the source `src/` folder or raw `.jsx`/`.tsx` files is not supported as a build step.
 
 A small React/Vite smoke-test project and its build workflow are available in `samples/react-vite-smoke-test/` and `.github/workflows/build-react-vite-sample.yml`.
 
@@ -154,7 +154,11 @@ Suggestions, bug reports, and improvements are welcome. Please open an issue bef
 </p>
 
 
-## Performance and safety notes (1.2.6)
+## Performance and safety notes (1.2.7)
+
+- Selecting a Vite or Create React App project root now auto-detects `dist/` or `build/` output when the root entry is a source module.
+- Project assets are resolved relative to the detected output folder; nested single-page-app routes continue to fall back to that folder's `index.html`.
+
 
 - Opening a standalone HTML document is performed on a background executor, not on the UI thread.
 - Standalone HTML files are limited to 5 MB to avoid excessive memory use on lower-memory devices.
