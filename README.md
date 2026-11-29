@@ -1,5 +1,7 @@
 # HTML Runner
 
+**Current release:** 1.2.6 (versionCode 14).
+
 <p align="center">
   <img src="docs/images/html-runner-banner.jpg" alt="HTML Runner promotional banner" width="100%">
 </p>
@@ -51,6 +53,12 @@
 4. If Android asks for permission to install apps from that source, allow it for your browser or file manager, then retry.
 
 > The release APK is signed with the project's permanent signing key.
+
+## ⚛️ React and Vite projects
+
+HTML Runner uses Android WebView; it does not bundle Node.js, npm, or a development server. To run a React/Vite project, build it first on a computer or build environment (`npm install` then `npm run build`) and open the generated `dist/` folder in HTML Runner. The selected folder must contain the generated `index.html` and its assets. In Vite projects, use a relative base such as `base: './'` when the deployment folder may be hosted under a local origin. Opening the source `src/` folder or raw `.jsx`/`.tsx` files is not supported as a build step.
+
+A small React/Vite smoke-test project and its build workflow are available in `samples/react-vite-smoke-test/` and `.github/workflows/build-react-vite-sample.yml`.
 
 ## 🧭 How to use
 
@@ -146,7 +154,7 @@ Suggestions, bug reports, and improvements are welcome. Please open an issue bef
 </p>
 
 
-## Performance and safety notes (1.2.1)
+## Performance and safety notes (1.2.6)
 
 - Opening a standalone HTML document is performed on a background executor, not on the UI thread.
 - Standalone HTML files are limited to 5 MB to avoid excessive memory use on lower-memory devices.
