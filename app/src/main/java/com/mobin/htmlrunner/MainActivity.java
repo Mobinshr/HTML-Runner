@@ -59,6 +59,8 @@ public class MainActivity extends Activity {
     private final ExecutorService fileExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Map<String, Uri> projectDocumentCache = new ConcurrentHashMap<>();
+    private volatile List<String> projectBaseSegments = java.util.Collections.emptyList();
+    private volatile boolean projectBaseResolved;
     private int fileLoadGeneration;
 
     @Override
@@ -333,6 +335,7 @@ public class MainActivity extends Activity {
                 fileLoadGeneration++;
                 projectTree = selected;
                 projectDocumentCache.clear();
+                resetProjectBase();
                 hasProjectContent = true;
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                         .putString(PROJECT_URI, selected.toString()).apply();
@@ -354,6 +357,56 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void resetProjectBase() {
+        projectBaseSegments = java.util.Collections.emptyList();
+        projectBaseResolved = false;
+    }
+
+    private boolean isUnbundledModuleEntry(Uri indexUri) {
+        try (InputStream input = getContentResolver().openInputStream(indexUri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) return false;
+            byte[] buffer = new byte[4096];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (output.size() + count > 256 * 1024) break;
+                output.write(buffer, 0, count);
+            }
+            String html = output.toString("UTF-8").toLowerCase(java.util.Locale.ROOT);
+            boolean moduleScript = html.contains("type=\"module\"") || html.contains("type=\'module\'");
+            boolean sourcePath = html.contains("src/") || html.contains("/src/");
+            boolean sourceExtension = html.contains(".jsx") || html.contains(".tsx")
+                    || html.contains(".ts") || html.contains(".js");
+            return moduleScript && sourcePath && sourceExtension;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void resolveProjectBase(Uri rootDocument) {
+        if (projectBaseResolved) return;
+        synchronized (this) {
+            if (projectBaseResolved) return;
+            List<String> resolved = java.util.Collections.emptyList();
+            Uri rootIndex = findChildDocument(rootDocument, "index.html");
+            boolean rootNeedsBuild = rootIndex == null || isUnbundledModuleEntry(rootIndex);
+            if (rootNeedsBuild) {
+                for (String candidate : new String[] { "dist", "build" }) {
+                    Uri outputFolder = findChildDocument(rootDocument, candidate);
+                    if (outputFolder != null && findChildDocument(outputFolder, "index.html") != null) {
+                        resolved = java.util.Collections.singletonList(candidate);
+                        break;
+                    }
+                }
+            }
+            projectBaseSegments = resolved;
+            projectBaseResolved = true;
+            if (!resolved.isEmpty()) {
+                Log.i("HTMLRunner", "Using built web output folder: " + resolved.get(0));
+            }
+        }
+    }
+
     private void restoreProject() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String saved = prefs.getString(PROJECT_URI, null);
@@ -362,6 +415,7 @@ public class MainActivity extends Activity {
                 fileLoadGeneration++;
                 projectTree = Uri.parse(saved);
                 projectDocumentCache.clear();
+                resetProjectBase();
                 hasProjectContent = true;
                 web.loadUrl(PROJECT_URL);
                 return;
@@ -377,6 +431,7 @@ public class MainActivity extends Activity {
     private void loadSingleHtmlFile(Uri uri) {
         projectTree = null;
         projectDocumentCache.clear();
+        resetProjectBase();
         hasProjectContent = true;
         final int generation = ++fileLoadGeneration;
         if (web != null) web.stopLoading();
@@ -425,19 +480,25 @@ public class MainActivity extends Activity {
         try {
             String rootId = DocumentsContract.getTreeDocumentId(projectTree);
             Uri rootDocument = DocumentsContract.buildDocumentUriUsingTree(projectTree, rootId);
-            current = rootDocument;
+            resolveProjectBase(rootDocument);
+            Uri projectBaseDocument = rootDocument;
+            for (String baseSegment : projectBaseSegments) {
+                projectBaseDocument = findChildDocument(projectBaseDocument, baseSegment);
+                if (projectBaseDocument == null) return notFound();
+            }
+            current = projectBaseDocument;
 
             for (int i = 0; i < segments.size(); i++) {
                 String segment = segments.get(i);
                 if (segment.isEmpty() || segment.equals(".") || segment.equals("..")
-                        || segment.contains("/") || segment.contains("\\\\")) {
+                        || segment.contains("/") || segment.contains("\\")) {
                     return notFound();
                 }
                 current = findChildDocument(current, segment);
                 if (current == null) {
                     // BrowserRouter routes have no file extension: serve the app shell.
                     if (!segments.get(segments.size() - 1).contains(".")) {
-                        current = findChildDocument(rootDocument, "index.html");
+                        current = findChildDocument(projectBaseDocument, "index.html");
                         servedName = "index.html";
                         break;
                     }
