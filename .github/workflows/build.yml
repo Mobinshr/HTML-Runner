@@ -84,7 +84,7 @@ jobs:
               raise SystemExit("Missing MOBIN_APPS_SIGNING_BUNDLE repository secret")
 
           def read_value(name):
-              pattern = rf"(?m)^{re.escape(name)}\\s*\\r?\\n([\\s\\S]*?)(?=\\r?\\n[A-Z][A-Z0-9_]+\\s*\\r?\\n|\\Z)"
+              pattern = rf"(?m)^{re.escape(name)}\s*\r?\n([\s\S]*?)(?=\r?\n[A-Z][A-Z0-9_]+\s*\r?\n|\Z)"
               match = re.search(pattern, bundle)
               if not match:
                   raise SystemExit(f"Bundle is missing {name}")
@@ -93,7 +93,7 @@ jobs:
                   raise SystemExit(f"Bundle has an empty {name}")
               return value
 
-          encoded = re.sub(r"\\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
+          encoded = re.sub(r"\s+", "", read_value("ANDROID_KEYSTORE_BASE64"))
           keystore = base64.b64decode(encoded, validate=True)
           if not keystore:
               raise SystemExit("Decoded keystore is empty")
@@ -109,9 +109,9 @@ jobs:
           }
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
-                  if "\\n" in value or "\\r" in value:
+                  if "\n" in value or "\r" in value:
                       raise SystemExit(f"Invalid multiline value for {key}")
-                  env_file.write(f"{key}={value}\\n")
+                  env_file.write(f"{key}={value}\n")
           print("Mobin Apps signing bundle parsed and keystore restored.")
           PY
           keytool -list -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
