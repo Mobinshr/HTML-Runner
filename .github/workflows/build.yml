@@ -151,14 +151,28 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
 
-          "$APKSIGNER" verify --verbose "$APK"
+          # This app supports Android 7.0+ (API 24); verify against that declared minimum.
+          "$APKSIGNER" verify --verbose --min-sdk-version 24 "$APK"
+          CERT_OUTPUT="$("$APKSIGNER" verify --print-certs --min-sdk-version 24 "$APK")"
+          printf '%s\n' "$CERT_OUTPUT"
+
           KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
-          APK_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/ { gsub(":", "", $2); print toupper($2); exit }')"
+          APK_SHA1="$(awk -F': ' '/certificate SHA-1 digest:/ { gsub(":", "", $2); print toupper($2); exit }' <<< "$CERT_OUTPUT")"
+          echo "Expected keystore SHA-1: $KEY_SHA1"
+          echo "APK certificate SHA-1:   $APK_SHA1"
           test -n "$KEY_SHA1"
+          test -n "$APK_SHA1"
           test "$APK_SHA1" = "$KEY_SHA1"
+
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/html-runner-badging.txt"
-          grep -F "package: name='com.mobin.htmlrunner' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" "$RUNNER_TEMP/html-runner-badging.txt"
-          grep -E "^application: .*icon='res/" "$RUNNER_TEMP/html-runner-badging.txt"
+          PACKAGE_LINE="$(grep -m1 "^package:" "$RUNNER_TEMP/html-runner-badging.txt")"
+          APP_LINE="$(grep -m1 "^application:" "$RUNNER_TEMP/html-runner-badging.txt")"
+          echo "APK package metadata: $PACKAGE_LINE"
+          echo "APK application metadata: $APP_LINE"
+          [[ "$PACKAGE_LINE" == *"name='com.mobin.htmlrunner'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionCode='$EXPECTED_VERSION_CODE'"* ]]
+          [[ "$PACKAGE_LINE" == *"versionName='$EXPECTED_VERSION_NAME'"* ]]
+          [[ "$APP_LINE" == *"icon='res/"* ]]
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
       - uses: actions/upload-artifact@v4
