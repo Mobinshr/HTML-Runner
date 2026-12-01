@@ -152,6 +152,10 @@ jobs:
           test -x "$AAPT"
 
           "$APKSIGNER" verify --verbose "$APK"
+          KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
+          APK_SHA1="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-1 digest:/ { gsub(":", "", $2); print toupper($2); exit }')"
+          test -n "$KEY_SHA1"
+          test "$APK_SHA1" = "$KEY_SHA1"
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/html-runner-badging.txt"
           grep -F "package: name='com.mobin.htmlrunner' versionCode='$EXPECTED_VERSION_CODE' versionName='$EXPECTED_VERSION_NAME'" "$RUNNER_TEMP/html-runner-badging.txt"
           grep -E "^application: .*icon='res/" "$RUNNER_TEMP/html-runner-badging.txt"
