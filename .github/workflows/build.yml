@@ -157,7 +157,7 @@ jobs:
           printf '%s\n' "$CERT_OUTPUT"
 
           KEY_SHA1="$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>/dev/null | awk -F': ' '/SHA1:/ { gsub(":", "", $2); print toupper($2); exit }')"
-          APK_SHA1="$(awk -F': ' '/certificate SHA-1 digest:/ { gsub(":", "", $2); print toupper($2); exit }' <<< "$CERT_OUTPUT")"
+          APK_SHA1="$(awk '/certificate SHA-1 digest:/ { gsub(":", "", $NF); print toupper($NF); exit }' <<< "$CERT_OUTPUT")"
           echo "Expected keystore SHA-1: $KEY_SHA1"
           echo "APK certificate SHA-1:   $APK_SHA1"
           test -n "$KEY_SHA1"
