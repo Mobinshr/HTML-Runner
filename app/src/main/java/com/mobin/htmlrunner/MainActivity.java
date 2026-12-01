@@ -490,8 +490,7 @@ public class MainActivity extends Activity {
 
             for (int i = 0; i < segments.size(); i++) {
                 String segment = segments.get(i);
-                if (segment.isEmpty() || segment.equals(".") || segment.equals("..")
-                        || segment.contains("/") || segment.contains("\\")) {
+                if (!ProjectPathValidator.isSafeSegment(segment)) {
                     return notFound();
                 }
                 current = findChildDocument(current, segment);
