@@ -3,6 +3,9 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
+
+def sentryDsn = (project.findProperty('SENTRY_DSN') ?: System.getenv('SENTRY_DSN') ?: '').toString()
+
 android {
     namespace 'com.mobin.htmlrunner'
     compileSdk 35
@@ -12,13 +15,17 @@ android {
         targetSdk 35
         versionCode 16
         versionName '1.2.8'
+        buildConfigField 'String', 'SENTRY_DSN', '"' + sentryDsn + '"'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = '17' }
-    buildFeatures { compose true }
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
 }
 android {
     signingConfigs {
@@ -47,6 +54,7 @@ android {
     }
 }
 dependencies {
+    implementation 'io.sentry:sentry-android:8.66.0'
     testImplementation 'junit:junit:4.13.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
     implementation platform('androidx.compose:compose-bom:2024.09.03')
