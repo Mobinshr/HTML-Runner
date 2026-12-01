@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify release version and README metadata
-        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle
+        run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle --apk-prefix html-runner
 
       - name: Read Android app version
         id: app_version
@@ -56,6 +56,7 @@ jobs:
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_name=html-runner-v$VERSION_NAME.apk" >> "$GITHUB_OUTPUT"
           echo "Building HTML Runner v$VERSION_NAME (versionCode $VERSION_CODE)"
 
       - uses: actions/setup-java@v4
@@ -70,13 +71,15 @@ jobs:
       - name: Run project path safety unit tests
         run: gradle testDebugUnitTest
 
-      - name: Remove obsolete debug APK from this version
+      - name: Remove existing assets for this version
         env:
           GH_TOKEN: ${{ github.token }}
           CURRENT_TAG: ${{ steps.app_version.outputs.tag }}
+          APK_NAME: ${{ steps.app_version.outputs.apk_name }}
         run: |
           if gh release view "$CURRENT_TAG" >/dev/null 2>&1; then
-            gh release delete-asset "$CURRENT_TAG" app-debug.apk --yes || true
+            gh release delete-asset "$CURRENT_TAG" "$APK_NAME" --yes || true
+            gh release delete-asset "$CURRENT_TAG" app-release.apk --yes || true
           fi
 
       - name: Restore permanent Mobin Apps signing key
@@ -209,10 +212,17 @@ jobs:
           [[ "$APP_LINE" == *"icon='res/"* ]]
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
+      - name: Prepare versioned release APK
+        env:
+          APK_NAME: ${{ steps.app_version.outputs.apk_name }}
+        run: cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/$APK_NAME"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: HTML-Runner-APK
-          path: app/build/outputs/apk/release/app-release.apk
+          name: HTML-Runner-APK-${{ steps.app_version.outputs.name }}
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/${{ steps.app_version.outputs.apk_name }}
 
       - name: Publish versioned APK release
         uses: softprops/action-gh-release@v2
@@ -228,13 +238,18 @@ jobs:
             - **Version:** ${{ steps.app_version.outputs.name }}
             - **Package:** com.mobin.htmlrunner
             - Release purpose: automatically removes the update APK after Android confirms a successful install.
-            - **File:** app-release.apk
+            - **Release tag:** ${{ steps.app_version.outputs.tag }}
+            - **APK file:** ${{ steps.app_version.outputs.apk_name }}
+            - **Compatibility asset:** app-release.apk
             - App version: ${{ steps.app_version.outputs.name }}
             - Version code: ${{ steps.app_version.outputs.code }}
             - Minimum Android: 7.0 (API 24)
 
             Each release tag represents the app version. Rebuilding the same version updates this release instead of creating another numbered build.
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/release/${{ steps.app_version.outputs.apk_name }}
+          overwrite_files: true
           make_latest: true
           fail_on_unmatched_files: true
 
