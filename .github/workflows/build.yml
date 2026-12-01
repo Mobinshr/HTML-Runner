@@ -122,12 +122,6 @@ jobs:
                "-alias", values["ANDROID_KEY_ALIAS"]],
               check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
           )
-          subprocess.run(
-              ["keytool", "-list", "-keystore", str(path),
-               "-storepass", values["ANDROID_KEYSTORE_PASSWORD"],
-               "-alias", values["ANDROID_KEY_ALIAS"]],
-              check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-          )
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_file:
               for key, value in values.items():
                   if "\n" in value or "\r" in value:
