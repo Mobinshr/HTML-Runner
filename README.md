@@ -1,6 +1,6 @@
 # HTML Runner
 
-**Current release:** 1.2.7 (versionCode 15).
+**Current release:** 1.2.8 (versionCode 16).
 
 <p align="center">
   <img src="docs/images/html-runner-banner.jpg" alt="HTML Runner promotional banner" width="100%">
@@ -53,6 +53,12 @@
 4. If Android asks for permission to install apps from that source, allow it for your browser or file manager, then retry.
 
 > The release APK is signed with the project's permanent signing key.
+
+## 🧪 Automated quality checks
+
+GitHub Actions runs JVM unit tests before signing or publishing the APK. The tests cover the project-resource path segment validator, including empty segments, dot segments, parent traversal, slash and backslash separators, and valid nested asset names.
+
+The Android WebView, Storage Access Framework providers, and full-screen behavior still require manual device testing.
 
 ## ⚛️ React and Vite projects
 
