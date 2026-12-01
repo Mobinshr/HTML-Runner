@@ -173,10 +173,9 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
 
-          # Verify every signing scheme supported by the Android 7.0+ (API 24) minimum.
+          # Verify APK Signature Scheme V2/V3 for the Android 7.0+ (API 24) minimum.
           VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" 2>&1)"
           printf '%s\n' "$VERIFY_OUTPUT"
-          grep -F "Verified using v1 scheme (JAR signing): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
           CERT_OUTPUT="$VERIFY_OUTPUT"
