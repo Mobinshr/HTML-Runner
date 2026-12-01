@@ -65,8 +65,8 @@ def main() -> int:
             return 1
         expected_tag = f"v{version_name}"
         expected_apk = f"{args.apk_prefix}-v{version_name}.apk"
-        tag_match = re.search(r"(?m)^\\*\\*Release tag:\\*\\*\\s*`([^`]+)`\\s*$", readme_text)
-        apk_match = re.search(r"(?m)^\\*\\*Release APK:\\*\\*\\s*`([^`]+)`\\s*$", readme_text)
+        tag_match = re.search(r"(?m)^\*\*Release tag:\*\*\s*`([^`]+)`\s*$", readme_text)
+        apk_match = re.search(r"(?m)^\*\*Release APK:\*\*\s*`([^`]+)`\s*$", readme_text)
         if not tag_match or tag_match.group(1) != expected_tag:
             print(f"::error::README release tag must be {expected_tag}")
             return 1
