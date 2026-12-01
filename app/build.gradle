@@ -23,10 +23,15 @@ android {
 android {
     signingConfigs {
         release {
-            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
-            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-            keyAlias System.getenv("ANDROID_KEY_ALIAS")
-            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            // Unit tests and Kotlin compilation must work without release secrets.
+            // The release workflow provides these variables before assembleRelease.
+            def keyPath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (keyPath != null && !keyPath.trim().isEmpty()) {
+                storeFile file(keyPath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
             enableV1Signing true
             enableV2Signing true
             enableV3Signing true
