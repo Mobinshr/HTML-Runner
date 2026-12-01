@@ -1,6 +1,8 @@
 # HTML Runner
 
 **Current release:** 1.2.8 (versionCode 16).
+**Release tag:** `v1.2.8`  
+**Release APK:** `html-runner-v1.2.8.apk`
 
 <p align="center">
   <img src="docs/images/html-runner-banner.jpg" alt="HTML Runner promotional banner" width="100%">
@@ -48,7 +50,9 @@
 **[Download the latest APK from GitHub Releases](https://github.com/Mobinshr/HTML-Runner/releases/latest)**
 
 1. Open the Releases page using the link above.
-2. Download `app-release.apk` from the latest release.
+2. Download `html-runner-v1.2.8.apk` from the latest release.
+
+The additional `app-release.apk` asset is retained for compatibility with previously installed versions and the in-app updater.
 3. Open the downloaded APK on your Android device and follow the installation prompts.
 4. If Android asks for permission to install apps from that source, allow it for your browser or file manager, then retry.
 
