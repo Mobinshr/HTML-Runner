@@ -12,7 +12,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--gradle-file", required=True, help="Gradle file containing android.defaultConfig versionName/versionCode")
     parser.add_argument("--readme", default="README.md")
-    parser.add_argument("--apk-prefix", help="Validate the versioned release tag and APK filename in README.md")
+    parser.add_argument("--apk-prefix", help="Validate the release tag and canonical APK filename in README.md")
     args = parser.parse_args()
 
     gradle_path = Path(args.gradle_file)
@@ -64,7 +64,7 @@ def main() -> int:
             print("::error::--apk-prefix must be a lowercase hyphenated slug")
             return 1
         expected_tag = f"v{version_name}"
-        expected_apk = f"{args.apk_prefix}-v{version_name}.apk"
+        expected_apk = "app-release.apk"
         tag_match = re.search(r"(?m)^\*\*Release tag:\*\*\s*`([^`]+)`\s*$", readme_text)
         apk_match = re.search(r"(?m)^\*\*Release APK:\*\*\s*`([^`]+)`\s*$", readme_text)
         if not tag_match or tag_match.group(1) != expected_tag:

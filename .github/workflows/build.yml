@@ -59,7 +59,6 @@ jobs:
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "apk_name=html-runner-v$VERSION_NAME.apk" >> "$GITHUB_OUTPUT"
           echo "Building HTML Runner v$VERSION_NAME (versionCode $VERSION_CODE)"
 
       - uses: actions/setup-java@v4
@@ -74,14 +73,20 @@ jobs:
       - name: Run project path safety unit tests
         run: gradle testDebugUnitTest
 
-      - name: Remove existing assets for this version
+      - name: Remove duplicate APK assets from this release
         env:
           GH_TOKEN: ${{ github.token }}
           CURRENT_TAG: ${{ steps.app_version.outputs.tag }}
-          APK_NAME: ${{ steps.app_version.outputs.apk_name }}
+        shell: bash
         run: |
+          set -euo pipefail
           if gh release view "$CURRENT_TAG" >/dev/null 2>&1; then
-            gh release delete-asset "$CURRENT_TAG" "$APK_NAME" --yes || true
+            while IFS= read -r asset; do
+              [ -z "$asset" ] && continue
+              if [[ "$asset" == *.apk && "$asset" != "app-release.apk" ]]; then
+                gh release delete-asset "$CURRENT_TAG" "$asset" --yes
+              fi
+            done < <(gh release view "$CURRENT_TAG" --json assets --jq '.assets[].name')
             gh release delete-asset "$CURRENT_TAG" app-release.apk --yes || true
           fi
 
@@ -215,19 +220,14 @@ jobs:
           [[ "$APP_LINE" == *"icon='res/"* ]]
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
-      - name: Prepare versioned release APK
-        env:
-          APK_NAME: ${{ steps.app_version.outputs.apk_name }}
-        run: cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/$APK_NAME"
-
       - uses: actions/upload-artifact@v4
         with:
           name: HTML-Runner-APK-${{ steps.app_version.outputs.name }}
-          path: |
-            app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/release/${{ steps.app_version.outputs.apk_name }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
 
-      - name: Publish versioned APK release
+      - name: Publish single-APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.app_version.outputs.tag }}
@@ -242,16 +242,13 @@ jobs:
             - **Package:** com.mobin.htmlrunner
             - Release purpose: automatically removes the update APK after Android confirms a successful install.
             - **Release tag:** ${{ steps.app_version.outputs.tag }}
-            - **APK file:** ${{ steps.app_version.outputs.apk_name }}
-            - **Compatibility asset:** app-release.apk
+            - **APK file:** app-release.apk
             - App version: ${{ steps.app_version.outputs.name }}
             - Version code: ${{ steps.app_version.outputs.code }}
             - Minimum Android: 7.0 (API 24)
 
             Each release tag represents the app version. Rebuilding the same version updates this release instead of creating another numbered build.
-          files: |
-            app/build/outputs/apk/release/app-release.apk
-            app/build/outputs/apk/release/${{ steps.app_version.outputs.apk_name }}
+          files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           make_latest: true
           fail_on_unmatched_files: true
