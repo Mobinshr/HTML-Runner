@@ -20,9 +20,6 @@ on:
       - '.github/workflows/qa.yml'
   workflow_dispatch:
 
-env:
-  SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-
 permissions:
   contents: write
 
