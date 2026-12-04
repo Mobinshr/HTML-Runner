@@ -148,7 +148,7 @@ jobs:
             --ks-key-alias "$ANDROID_KEY_ALIAS" \
             --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
             --key-pass env:ANDROID_KEY_PASSWORD \
-            --min-sdk-version 24 \
+            --min-sdk-version 26 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
@@ -174,8 +174,8 @@ jobs:
           test -x "$APKSIGNER"
           test -x "$AAPT"
 
-          # Verify APK Signature Scheme V2/V3 for the Android 7.0+ (API 24) minimum.
-          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version 24 "$APK" 2>&1)"
+          # Verify APK Signature Scheme V2/V3 for the Android 8.0+ (API 26) minimum.
+          VERIFY_OUTPUT="$("$APKSIGNER" verify --verbose --print-certs --min-sdk-version 26 "$APK" 2>&1)"
           printf '%s\n' "$VERIFY_OUTPUT"
           grep -F "Verified using v2 scheme (APK Signature Scheme v2): true" <<< "$VERIFY_OUTPUT"
           grep -F "Verified using v3 scheme (APK Signature Scheme v3): true" <<< "$VERIFY_OUTPUT"
@@ -242,7 +242,7 @@ jobs:
             - **APK file:** app-release.apk
             - App version: ${{ steps.app_version.outputs.name }}
             - Version code: ${{ steps.app_version.outputs.code }}
-            - Minimum Android: 7.0 (API 24)
+            - Minimum Android: 8.0 (API 26)
 
             Each release tag represents the app version. Rebuilding the same version updates this release instead of creating another numbered build.
           files: app/build/outputs/apk/release/app-release.apk
