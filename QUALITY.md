@@ -6,7 +6,7 @@ This repository follows the Mobin Apps QA baseline.
 
 The **Quality Gate** workflow runs for pull requests targeting `main`, every push to `main`, and manual dispatch. The check is named **Quality Gate / quality**.
 
-- Verify that the current application version and version code in Gradle match the release metadata in `README.md`.
+- Verify that the application version and version code are valid in the Gradle build configuration. The README is maintained as a stable product overview and is not used as release metadata.
 - Run the project's automated test suite.
 - Compile the app and build a debug APK without using release-signing secrets.
 - The release workflow independently runs its release build, APK identity checks, and permanent signing-certificate verification before publishing.
