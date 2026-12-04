@@ -232,21 +232,12 @@ jobs:
           tag_name: ${{ steps.app_version.outputs.tag }}
           name: HTML Runner v${{ steps.app_version.outputs.name }}
           body: |
-            ## HTML Runner v${{ steps.app_version.outputs.name }}
-
-            Latest Android APK for HTML Runner.
-            - Automatically removes the downloaded APK after successful installation.
-
-            - **Version:** ${{ steps.app_version.outputs.name }}
-            - **Package:** com.mobin.htmlrunner
-            - Release purpose: automatically removes the update APK after Android confirms a successful install.
-            - **Release tag:** ${{ steps.app_version.outputs.tag }}
-            - **APK file:** app-release.apk
+            - پنجرهٔ به‌روزرسانی داخلی ساده‌تر شد و اکنون فقط فهرست تغییرات نسخه را نمایش می‌دهد.
+            - Package: com.mobin.htmlrunner
             - App version: ${{ steps.app_version.outputs.name }}
             - Version code: ${{ steps.app_version.outputs.code }}
             - Minimum Android: 8.0 (API 26)
-
-            Each release tag represents the app version. Rebuilding the same version updates this release instead of creating another numbered build.
+            - Commit: ${{ github.sha }}
           files: app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           make_latest: true
