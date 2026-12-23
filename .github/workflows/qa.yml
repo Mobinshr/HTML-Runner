@@ -38,7 +38,24 @@ jobs:
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Verify Gradle release metadata
         run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle
-      - name: Run test and compile check 1
+      - name: Run Android unit tests
         run: gradle testDebugUnitTest
-      - name: Build debug APK 1
+      - name: Build Android debug APK
         run: gradle assembleDebug
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Install React and Vite sample dependencies
+        working-directory: samples/react-vite-smoke-test
+        run: npm install --no-audit --no-fund --no-progress
+
+      - name: Build React and Vite sample
+        working-directory: samples/react-vite-smoke-test
+        run: |
+          npm run build
+          test -s dist/index.html
+          test -d dist/assets
+          find dist/assets -type f -print -quit | grep -q .
