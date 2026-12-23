@@ -89,16 +89,13 @@ jobs:
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.release_guard.outputs.should_publish == 'true'
         with:
           gradle-version: '8.7'
 
       - name: Run project path safety unit tests
-        if: steps.release_guard.outputs.should_publish == 'true'
         run: gradle testDebugUnitTest
 
       - name: Restore permanent Mobin Apps signing key
-        if: steps.release_guard.outputs.should_publish == 'true'
         env:
           MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
         shell: bash
@@ -160,11 +157,9 @@ jobs:
           PY
 
       - name: Build signed release APK
-        if: steps.release_guard.outputs.should_publish == 'true'
         run: gradle assembleRelease
 
       - name: Apply permanent Mobin Apps V1/V2/V3 signature
-        if: steps.release_guard.outputs.should_publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -187,7 +182,6 @@ jobs:
           mv "$RUNNER_TEMP/html-runner-signed.apk" "$APK"
 
       - name: Verify APK package, launcher icon, and signature
-        if: steps.release_guard.outputs.should_publish == 'true'
         shell: bash
         env:
           EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.code }}
@@ -234,7 +228,6 @@ jobs:
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
       - uses: actions/upload-artifact@v4
-        if: steps.release_guard.outputs.should_publish == 'true'
         with:
           name: HTML-Runner-APK-${{ steps.app_version.outputs.name }}
           path: app/build/outputs/apk/release/app-release.apk
@@ -242,7 +235,6 @@ jobs:
           retention-days: 30
 
       - name: Publish single-APK release
-        if: steps.release_guard.outputs.should_publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.app_version.outputs.tag }}
@@ -263,7 +255,6 @@ jobs:
           fail_on_unmatched_files: true
 
       - name: Keep only the latest two releases
-        if: steps.release_guard.outputs.should_publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
