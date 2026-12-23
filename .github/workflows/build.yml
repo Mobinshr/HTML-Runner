@@ -235,7 +235,7 @@ jobs:
           retention-days: 30
 
       - name: Publish single-APK release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.app_version.outputs.tag }}
           name: HTML Runner v${{ steps.app_version.outputs.name }}
