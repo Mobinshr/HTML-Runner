@@ -68,14 +68,27 @@ class NativeHomeActivity : ComponentActivity() {
                 surface = Color(0xFF10263A)
             )) {
                 NativeRunnerHome(
-                    hasSavedProject = getSharedPreferences("html_runner", MODE_PRIVATE)
-                        .contains("project_tree_uri"),
+                    hasSavedProject = hasReadableSavedProject(),
                     onChooseFolder = { folderPicker.launch(null) },
                     onChooseHtml = { htmlPicker.launch(arrayOf("text/html", "application/xhtml+xml")) },
                     onContinue = { launchRunner() }
                 )
             }
         }
+    }
+
+    private fun hasReadableSavedProject(): Boolean {
+        val preferences = getSharedPreferences("html_runner", MODE_PRIVATE)
+        val saved = preferences.getString("project_tree_uri", null) ?: return false
+        val uri = runCatching { Uri.parse(saved) }.getOrNull()
+        val hasGrant = uri != null && contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+        if (!hasGrant) {
+            preferences.edit().remove("project_tree_uri").apply()
+            return false
+        }
+        return true
     }
 
     private fun launchRunner(file: Uri? = null) {
