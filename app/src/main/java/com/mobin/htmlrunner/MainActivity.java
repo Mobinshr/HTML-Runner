@@ -24,6 +24,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
@@ -407,24 +408,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean hasPersistedReadPermission(Uri treeUri) {
+        if (treeUri == null) return false;
+        for (android.content.UriPermission permission
+                : getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri()) && permission.isReadPermission()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void restoreProject() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         String saved = prefs.getString(PROJECT_URI, null);
         if (saved != null) {
             try {
+                Uri savedTree = Uri.parse(saved);
+                if (!hasPersistedReadPermission(savedTree)) {
+                    throw new SecurityException("The saved project folder permission is no longer available");
+                }
+                // Validate that the saved URI is a document-tree URI before restoring it.
+                DocumentsContract.getTreeDocumentId(savedTree);
                 fileLoadGeneration++;
-                projectTree = Uri.parse(saved);
+                projectTree = savedTree;
                 projectDocumentCache.clear();
                 resetProjectBase();
                 hasProjectContent = true;
                 web.loadUrl(PROJECT_URL);
                 return;
-            } catch (Exception ignored) {
+            } catch (Exception error) {
+                Log.w("HTMLRunner", "Saved project is no longer accessible; asking the user to select it again", error);
+                prefs.edit().remove(PROJECT_URI).apply();
                 projectTree = null;
                 projectDocumentCache.clear();
+                resetProjectBase();
             }
         }
         showBlankSurface();
+        if (saved != null) {
+            Toast.makeText(this, "دسترسی پوشهٔ قبلی در دسترس نیست؛ پوشه را دوباره انتخاب کن.", Toast.LENGTH_LONG).show();
+        }
         pickProjectFolder();
     }
 
@@ -516,7 +540,7 @@ public class MainActivity extends Activity {
                     || mime.contains("json") || mime.contains("xml") || mime.contains("svg");
             Map<String, String> headers = new HashMap<>();
             headers.put("Cache-Control", "no-store");
-            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("X-Content-Type-Options", "nosniff");
             return new WebResourceResponse(mime, text ? "UTF-8" : null,
                     200, "OK", headers, stream);
         } catch (Exception e) {
@@ -596,31 +620,65 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
-            if (PROJECT_HOST.equals(uri.getHost())) return serveProjectFile(uri);
+            String scheme = uri.getScheme();
+            if (PROJECT_HOST.equalsIgnoreCase(uri.getHost())) {
+                return "https".equalsIgnoreCase(scheme) ? serveProjectFile(uri) : notFound();
+            }
+
+            // shouldOverrideUrlLoading is not called for every POST navigation.
+            // Keep external main-frame requests out of this local-project WebView.
+            if (request.isForMainFrame()
+                    && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) handleTopLevelNavigation(uri);
+                });
+                return notFound();
+            }
             return super.shouldInterceptRequest(view, request);
+        }
+
+        private boolean handleTopLevelNavigation(Uri uri) {
+            if (uri == null) return true;
+            String scheme = uri.getScheme();
+            if ("content".equalsIgnoreCase(scheme) || "file".equalsIgnoreCase(scheme)) {
+                loadSingleHtmlFile(uri);
+                return true;
+            }
+            if ("https".equalsIgnoreCase(scheme)
+                    && PROJECT_HOST.equalsIgnoreCase(uri.getHost())) {
+                return false;
+            }
+            if ("about".equalsIgnoreCase(scheme)
+                    && "blank".equalsIgnoreCase(uri.getSchemeSpecificPart())) {
+                return false;
+            }
+
+            // Keep top-level navigation inside the trusted local project origin.
+            // External web links are opened in the user's browser instead.
+            if ("http".equalsIgnoreCase(scheme)
+                    || "https".equalsIgnoreCase(scheme)
+                    || "mailto".equalsIgnoreCase(scheme)
+                    || "tel".equalsIgnoreCase(scheme)) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception error) {
+                    Log.w("HTMLRunner", "No external activity can handle " + uri, error);
+                    Toast.makeText(MainActivity.this,
+                            "باز کردن این پیوند ممکن نیست.", Toast.LENGTH_SHORT).show();
+                }
+            }
+            return true;
         }
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            Uri uri = request.getUrl();
-            if ("content".equalsIgnoreCase(uri.getScheme())
-                    || "file".equalsIgnoreCase(uri.getScheme())) {
-                loadSingleHtmlFile(uri);
-                return true;
-            }
-            return false;
+            return handleTopLevelNavigation(request.getUrl());
         }
 
         @Override
         @SuppressWarnings("deprecation")
         public boolean shouldOverrideUrlLoading(WebView view, String url) {
-            Uri uri = Uri.parse(url);
-            if ("content".equalsIgnoreCase(uri.getScheme())
-                    || "file".equalsIgnoreCase(uri.getScheme())) {
-                loadSingleHtmlFile(uri);
-                return true;
-            }
-            return false;
+            return handleTopLevelNavigation(Uri.parse(url));
         }
     }
 

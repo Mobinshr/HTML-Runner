@@ -4,7 +4,9 @@ on:
     branches:
       - main
     paths:
-      - 'app/**'
+      - 'app/src/main/**'
+      - 'app/build.gradle'
+      - 'app/proguard-rules.pro'
       - 'build.gradle'
       - 'build.gradle.kts'
       - 'settings.gradle'
@@ -13,11 +15,6 @@ on:
       - 'gradle/**'
       - 'gradlew'
       - 'gradlew.bat'
-      - '.github/workflows/build.yml'
-      - 'README.md'
-      - 'QUALITY.md'
-      - '.github/scripts/**'
-      - '.github/workflows/qa.yml'
   workflow_dispatch:
 
 permissions:
@@ -34,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Verify release version and README metadata
+      - name: Verify release version metadata
         run: python3 .github/scripts/check_release_metadata.py --gradle-file app/build.gradle --apk-prefix html-runner
 
       - name: Read Android app version
@@ -58,6 +55,34 @@ jobs:
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "Building HTML Runner v$VERSION_NAME (versionCode $VERSION_CODE)"
 
+      - name: Guard against duplicate or backward releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v${{ steps.app_version.outputs.name }}"
+          VERSION_CODE="${{ steps.app_version.outputs.code }}"
+
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag $TAG already exists. Increment versionName and versionCode before publishing."
+            exit 1
+          fi
+
+          LATEST_TAG="$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // empty')"
+          if [ -n "$LATEST_TAG" ]; then
+            LATEST_CODE="$(gh release view "$LATEST_TAG" --json body --jq '.body' | sed -nE 's/^[[:space:]]*-[[:space:]]*Version code:[[:space:]]*([0-9]+).*$/\1/p' | head -n1)"
+            if [ -z "$LATEST_CODE" ]; then
+              echo "::error::Could not read Version code from latest release $LATEST_TAG."
+              exit 1
+            fi
+            if (( VERSION_CODE <= LATEST_CODE )); then
+              echo "::error::Version code $VERSION_CODE must be greater than the latest published version code $LATEST_CODE."
+              exit 1
+            fi
+          fi
+
+          echo "Release guard passed for $TAG (versionCode $VERSION_CODE)."
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -202,23 +227,6 @@ jobs:
           grep -F "sdkVersion:'26'" "$RUNNER_TEMP/html-runner-badging.txt"
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
-      - name: Remove duplicate APK assets from this release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CURRENT_TAG: ${{ steps.app_version.outputs.tag }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if gh release view "$CURRENT_TAG" >/dev/null 2>&1; then
-            while IFS= read -r asset; do
-              [ -z "$asset" ] && continue
-              if [[ "$asset" == *.apk && "$asset" != "app-release.apk" ]]; then
-                gh release delete-asset "$CURRENT_TAG" "$asset" --yes
-              fi
-            done < <(gh release view "$CURRENT_TAG" --json assets --jq '.assets[].name')
-            gh release delete-asset "$CURRENT_TAG" app-release.apk --yes || true
-          fi
-
       - uses: actions/upload-artifact@v4
         with:
           name: HTML-Runner-APK-${{ steps.app_version.outputs.name }}
@@ -232,24 +240,26 @@ jobs:
           tag_name: ${{ steps.app_version.outputs.tag }}
           name: HTML Runner v${{ steps.app_version.outputs.name }}
           body: |
-            - پنجرهٔ به‌روزرسانی داخلی ساده‌تر شد و اکنون فقط فهرست تغییرات نسخه را نمایش می‌دهد.
+            - بازیابی پروژهٔ ذخیره‌شده اکنون مجوز پوشه را بررسی می‌کند و در صورت لغو دسترسی، انتخاب دوباره را درخواست می‌کند.
+            - پیوندهای خارجی از محیط اجرای محلی به مرورگر باز می‌شوند.
+            - پاک‌سازی فایل‌های دانلودی فقط به APKهای بروزرسانی HTML Runner محدود شده است.
+            - ابزارهای نمونهٔ React/Vite و کنترل‌های کیفیت به‌روزرسانی شده‌اند.
             - Package: com.mobin.htmlrunner
             - App version: ${{ steps.app_version.outputs.name }}
             - Version code: ${{ steps.app_version.outputs.code }}
             - Minimum Android: 8.0 (API 26)
             - Commit: ${{ github.sha }}
           files: app/build/outputs/apk/release/app-release.apk
-          overwrite_files: true
+          overwrite_files: false
           make_latest: true
           fail_on_unmatched_files: true
 
-      - name: Keep only the latest release
+      - name: Keep only the latest two releases
         env:
           GH_TOKEN: ${{ github.token }}
-          CURRENT_TAG: ${{ steps.app_version.outputs.tag }}
         run: |
           while IFS= read -r tag; do
-            if [ -n "$tag" ] && [ "$tag" != "$CURRENT_TAG" ]; then
+            if [ -n "$tag" ]; then
               gh release delete "$tag" --yes --cleanup-tag
             fi
-          done < <(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          done < <(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[2:][]')
