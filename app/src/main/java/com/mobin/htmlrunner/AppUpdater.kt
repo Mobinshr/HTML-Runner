@@ -180,7 +180,7 @@ internal object AppUpdateClient {
     private fun capture(source: String, pattern: Regex): String? =
         pattern.find(source)?.groupValues?.getOrNull(1)
 
-    private fun compareVersions(first: String, second: String): Int {
+    internal fun compareVersions(first: String, second: String): Int {
         val a = Regex("""\d+""").findAll(first).mapNotNull { it.value.toLongOrNull() }.toList()
         val b = Regex("""\d+""").findAll(second).mapNotNull { it.value.toLongOrNull() }.toList()
         for (index in 0 until maxOf(a.size, b.size)) {
