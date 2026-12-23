@@ -540,7 +540,7 @@ public class MainActivity extends Activity {
                     || mime.contains("json") || mime.contains("xml") || mime.contains("svg");
             Map<String, String> headers = new HashMap<>();
             headers.put("Cache-Control", "no-store");
-            headers.put("Access-Control-Allow-Origin", "*");
+            headers.put("X-Content-Type-Options", "nosniff");
             return new WebResourceResponse(mime, text ? "UTF-8" : null,
                     200, "OK", headers, stream);
         } catch (Exception e) {
@@ -620,7 +620,20 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
-            if (PROJECT_HOST.equals(uri.getHost())) return serveProjectFile(uri);
+            String scheme = uri.getScheme();
+            if (PROJECT_HOST.equalsIgnoreCase(uri.getHost())) {
+                return "https".equalsIgnoreCase(scheme) ? serveProjectFile(uri) : notFound();
+            }
+
+            // shouldOverrideUrlLoading is not called for every POST navigation.
+            // Keep external main-frame requests out of this local-project WebView.
+            if (request.isForMainFrame()
+                    && ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
+                mainHandler.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) handleTopLevelNavigation(uri);
+                });
+                return notFound();
+            }
             return super.shouldInterceptRequest(view, request);
         }
 
