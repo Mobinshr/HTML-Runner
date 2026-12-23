@@ -23,8 +23,7 @@ internal class UpdateCleanupReceiver : BroadcastReceiver() {
         val downloadDirectory = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: return
         downloadDirectory.listFiles()?.forEach { file ->
             val isUpdaterApk = file.isFile &&
-                (file.name.startsWith("app-update-") ||
-                 file.name.startsWith("file-manager-update-")) &&
+                file.name.startsWith("app-update-") &&
                 file.name.endsWith(".apk", ignoreCase = true)
             if (isUpdaterApk) runCatching { file.delete() }
         }
