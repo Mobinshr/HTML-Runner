@@ -83,7 +83,7 @@ jobs:
           fi
 
           echo "Release guard passed for $TAG (versionCode $VERSION_CODE)."
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
