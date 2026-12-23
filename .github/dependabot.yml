@@ -10,6 +10,14 @@ updates:
     versioning-strategy: increase
     open-pull-requests-limit: 5
     groups:
+      react-runtime-pair:
+        patterns:
+          - "react"
+          - "react-dom"
+        update-types:
+          - major
+          - minor
+          - patch
       npm-patch-minor:
         patterns:
           - "*"
