@@ -55,7 +55,8 @@ jobs:
           echo "tag=v$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "Building HTML Runner v$VERSION_NAME (versionCode $VERSION_CODE)"
 
-      - name: Guard against duplicate or backward releases
+      - name: Check whether this version needs a new release
+        id: release_guard
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -63,15 +64,33 @@ jobs:
           set -euo pipefail
           TAG="v${{ steps.app_version.outputs.name }}"
           VERSION_CODE="${{ steps.app_version.outputs.code }}"
+          TAG_CHECK_ERROR="$RUNNER_TEMP/html-runner-tag-check.err"
 
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo "::error::Tag $TAG already exists. Increment versionName and versionCode before publishing."
-            exit 1
+          # A push may contain source fixes without a version bump. That is not
+          # a release failure: keep the existing stable release and finish green.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>"$TAG_CHECK_ERROR"; then
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Release $TAG already exists; skipping duplicate build and publish."
+            {
+              echo "### HTML Runner release skipped"
+              echo
+              echo "- Version: $TAG"
+              echo "- Reason: this version is already published."
+              echo "- Next release: increment versionName and versionCode in app/build.gradle."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          else
+            TAG_CHECK_STATUS="$?"
+            if ! grep -q "HTTP 404" "$TAG_CHECK_ERROR"; then
+              echo "::error::Could not verify whether release tag $TAG exists."
+              cat "$TAG_CHECK_ERROR"
+              exit "$TAG_CHECK_STATUS"
+            fi
           fi
 
           LATEST_TAG="$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // empty')"
           if [ -n "$LATEST_TAG" ]; then
-            LATEST_CODE="$(gh release view "$LATEST_TAG" --json body --jq '.body' | sed -nE 's/^[[:space:]]*-[[:space:]]*Version code:[[:space:]]*([0-9]+).*$/\1/p' | head -n1)"
+            LATEST_CODE="$(gh release view "$LATEST_TAG" --json body --jq '.body' | sed -nE 's/^[[:space:]]*-[[:space:]]*Version code:[[:space:]]*([0-9]+).*$/\\1/p' | head -n1)"
             if [ -z "$LATEST_CODE" ]; then
               echo "::error::Could not read Version code from latest release $LATEST_TAG."
               exit 1
@@ -82,20 +101,26 @@ jobs:
             fi
           fi
 
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
           echo "Release guard passed for $TAG (versionCode $VERSION_CODE)."
+
       - uses: actions/setup-java@v6
+        if: steps.release_guard.outputs.should_build == 'true'
         with:
           distribution: temurin
           java-version: '17'
 
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.release_guard.outputs.should_build == 'true'
         with:
           gradle-version: '8.14.4'
 
       - name: Run project path safety unit tests
+        if: steps.release_guard.outputs.should_build == 'true'
         run: gradle testDebugUnitTest
 
       - name: Restore permanent Mobin Apps signing key
+        if: steps.release_guard.outputs.should_build == 'true'
         env:
           MOBIN_APPS_SIGNING_BUNDLE: ${{ secrets.MOBIN_APPS_SIGNING_BUNDLE }}
         shell: bash
@@ -157,9 +182,11 @@ jobs:
           PY
 
       - name: Build signed release APK
+        if: steps.release_guard.outputs.should_build == 'true'
         run: gradle assembleRelease
 
       - name: Apply permanent Mobin Apps V1/V2/V3 signature
+        if: steps.release_guard.outputs.should_build == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -182,6 +209,7 @@ jobs:
           mv "$RUNNER_TEMP/html-runner-signed.apk" "$APK"
 
       - name: Verify APK package, launcher icon, and signature
+        if: steps.release_guard.outputs.should_build == 'true'
         shell: bash
         env:
           EXPECTED_VERSION_CODE: ${{ steps.app_version.outputs.code }}
@@ -228,6 +256,7 @@ jobs:
           echo "APK archive, app identity, launcher icon resource, and signing certificate verified."
 
       - uses: actions/upload-artifact@v4
+        if: steps.release_guard.outputs.should_build == 'true'
         with:
           name: HTML-Runner-APK-${{ steps.app_version.outputs.name }}
           path: app/build/outputs/apk/release/app-release.apk
@@ -235,6 +264,7 @@ jobs:
           retention-days: 30
 
       - name: Publish single-APK release
+        if: steps.release_guard.outputs.should_build == 'true'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.app_version.outputs.tag }}
@@ -255,6 +285,7 @@ jobs:
           fail_on_unmatched_files: true
 
       - name: Keep only the latest four releases
+        if: steps.release_guard.outputs.should_build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
