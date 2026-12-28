@@ -5,6 +5,7 @@ on:
       - main
     paths:
       - 'app/src/main/**'
+      - '.github/workflows/build.yml'
       - 'app/build.gradle'
       - 'app/proguard-rules.pro'
       - 'build.gradle'
