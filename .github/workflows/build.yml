@@ -90,7 +90,7 @@ jobs:
 
           LATEST_TAG="$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName // empty')"
           if [ -n "$LATEST_TAG" ]; then
-            LATEST_CODE="$(gh release view "$LATEST_TAG" --json body --jq '.body' | sed -nE 's/^[[:space:]]*-[[:space:]]*Version code:[[:space:]]*([0-9]+).*$/\\1/p' | head -n1)"
+            LATEST_CODE="$(gh release view "$LATEST_TAG" --json body --jq '.body' | sed -nE 's/^[[:space:]]*-[[:space:]]*Version code:[[:space:]]*([0-9]+).*$/\1/p' | head -n1)"
             if [ -z "$LATEST_CODE" ]; then
               echo "::error::Could not read Version code from latest release $LATEST_TAG."
               exit 1
